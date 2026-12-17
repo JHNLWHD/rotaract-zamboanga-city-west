@@ -57,9 +57,9 @@ request and push to `main` or `develop`. It uses Node.js 22 and `npm ci`, then
 runs `npm run check-all`, `npm run test:coverage`, and `npx vite build`.
 Type, lint, test, coverage, or bundle errors fail the check.
 
-GitHub builds the browser bundle without Contentful credentials. Netlify keeps
-its coverage, lint, and full build checks, including CMS-backed prerendering
-and generated page validation.
+GitHub builds the browser bundle without Contentful credentials. Cloudflare
+Workers Builds keeps the coverage, lint, and full build checks, including
+CMS-backed prerendering and generated page validation.
 
 ## Local Contentful draft review
 
@@ -85,12 +85,12 @@ event drafts at build time and marks every page as a draft preview. Other
 sections still use published records. The browser reads a saved record snapshot;
 rebuild develop to review later Contentful edits.
 
-Use `CONTENTFUL_PREVIEW_TOKEN` as the server-side credential. When Netlify
-supports granular scopes, use **Builds** scope and a value only for `develop`.
-The current host already has `VITE_CONTENTFUL_PREVIEW_TOKEN`; the guarded build
-can reuse it and removes that variable before Vite runs. It is never used by
+Use `CONTENTFUL_PREVIEW_TOKEN` as the server-side credential. Workers Builds
+variables are shared by every branch, so the guarded build refuses to run on any
+branch except `develop` (`WORKERS_CI_BRANCH`). The guarded build can also reuse
+`VITE_CONTENTFUL_PREVIEW_TOKEN` and removes that variable before Vite runs. It is never used by
 the hosted review browser.
-The build fails when access is missing or when invoked in a production context.
+The build fails when access is missing or when run for a branch other than `develop`.
 Production and other preview branches keep their existing published-content
 builds. Draft review output has `noindex, nofollow` protection; this controls
 indexing, not access to the review URL.
@@ -106,7 +106,7 @@ Keep these states distinct:
 - **Publication:** An approved Contentful publication changes the public record.
 - **Build output:** The build uses published records to generate route HTML,
   public-only query snapshots, the sitemap, and `404.html`.
-- **Verified deployment:** Check the matching Netlify deployment, initial HTML,
+- **Verified deployment:** Check the matching Cloudflare deployment, initial HTML,
   headers, sitemap, and missing-route HTTP status on the live host.
 
 Preserve branch and deploy-preview `noindex, nofollow` protection, real HTTP 404
@@ -119,6 +119,49 @@ asset approval, or release status. See the
 [SEO and release rules](openspec/specs/seo/spec.md#content-publication-and-rebuilds)
 for the remaining external checks. Seasonal intake intent and its current
 closed-intake gap are in the [home spec](openspec/specs/pages/home/spec.md#seasonal-intake).
+
+## Cloudflare deployment & cutover
+
+The site is a Cloudflare Worker with static assets (`wrangler.jsonc`, Worker
+name `rotaract-zambo-city-west`). Static output in `dist` is served by the
+assets layer (`html_handling: drop-trailing-slash`, so `/projects/` redirects to
+`/projects`; unknown paths get the generated `404.html` with HTTP 404). Only
+`/api/*` runs the Worker (`worker/index.ts`).
+
+**Workers Builds.** Connect the repo, enable **Preview Builds**, and set:
+
+- Build command: `npm run build:cloudflare`; deploy command: `npx wrangler deploy`.
+- Branch rule (Workers Builds only provides `WORKERS_CI_BRANCH`): unset (local) or
+  `main` is production (`build`: indexable robots and `_headers.prod`); `develop`
+  is the draft review (`build:draft-review`); any other branch is non-production
+  (`build:dev`: `noindex, nofollow` and `_headers.dev`). Variables are shared by
+  all branches, so production-only values cannot be scoped to `main`.
+  Every `develop` build, including PR previews of `develop`, is therefore a
+  draft-review build, because Workers Builds cannot tell them apart. Workers
+  Builds variables are shared across branches.
+- Build variables: `VITE_CONTENTFUL_SPACE_ID`, `VITE_CONTENTFUL_DELIVERY_TOKEN`,
+  `VITE_CONTENTFUL_ENVIRONMENT`, `VITE_PUBLIC_POSTHOG_KEY`,
+  `VITE_PUBLIC_POSTHOG_HOST`, `VITE_TURNSTILE_SITE_KEY` (public),
+  `CONTENTFUL_PREVIEW_TOKEN` (develop review), optional `OG_IMAGE_ORIGIN`
+  (defaults to `https://rotaract.rotaryzcwest.org`, so preview social images
+  point at production).
+
+**Contact form** (`POST /api/contact`: Turnstile check, then Resend email).
+Worker secrets: `TURNSTILE_SECRET_KEY`, `RESEND_API_KEY`. Worker variables:
+`CONTACT_TO_EMAIL`, `CONTACT_FROM_EMAIL`, optional `ALLOWED_HOSTNAMES`
+(comma-separated, checked against Turnstile's returned hostname). Locally, put
+them in an untracked `.dev.vars`; Cloudflare's always-pass Turnstile test secret
+(`1x0000000000000000000000000000000AA`) works with `npx wrangler dev`. Add every
+hostname that serves the form (production, `*.workers.dev`) to the Turnstile
+widget. The sender domain in `CONTACT_FROM_EMAIL` needs Resend DKIM/SPF records
+on its DNS. A per-IP rate limit (`CONTACT_LIMITER`, 5/min) is bound in
+`wrangler.jsonc`.
+
+**Cutover.** `rotaryzcwest.org` is still on Netlify DNS.
+Attaching `rotaract.rotaryzcwest.org` to the Worker is a separate manual step,
+not done by this change. Before decommissioning Netlify, **export the existing
+Netlify Forms submissions** (Netlify dashboard, Forms, Export CSV); they are not
+migrated.
 
 ## Contributing
 

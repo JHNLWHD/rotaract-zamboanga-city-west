@@ -1,5 +1,21 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle, Loader2, X } from 'lucide-react';
+
+declare global {
+  interface Window {
+    turnstile?: {
+      render(container: HTMLElement, options: { sitekey: string }): string;
+      reset(widgetId: string): void;
+      remove(widgetId: string): void;
+    };
+  }
+}
+
+const TURNSTILE_SCRIPT =
+  'https://challenges.cloudflare.com/turnstile/v0/api.js';
+
+const isLocalHost = () =>
+  ['localhost', '127.0.0.1'].includes(window.location.hostname);
 
 const fieldClass =
   'mt-2 w-full border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition-colors focus:border-cranberry-600 focus:ring-1 focus:ring-cranberry-600';
@@ -13,9 +29,52 @@ const Contact = () => {
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitStatus, setSubmitStatus] = useState<
-    'idle' | 'success' | 'error'
+    'idle' | 'success' | 'error' | 'verify'
   >('idle');
   const [showToast, setShowToast] = useState(false);
+  const widgetRef = useRef<HTMLDivElement>(null);
+  const widgetId = useRef<string>();
+
+  // Explicit render (not the implicit scan) so the widget also appears when this
+  // section mounts after client-side navigation, once the script has loaded.
+  useEffect(() => {
+    const sitekey = import.meta.env.VITE_TURNSTILE_SITE_KEY;
+    if (!sitekey) {
+      if (!isLocalHost())
+        console.error(
+          'Contact form: VITE_TURNSTILE_SITE_KEY is empty, so the verification check cannot load.'
+        );
+      return;
+    }
+    let cancelled = false;
+    const container = widgetRef.current!;
+    const render = () => {
+      if (cancelled || widgetId.current !== undefined) return;
+      widgetId.current = window.turnstile!.render(container, { sitekey });
+    };
+    let script: HTMLScriptElement | null = null;
+    if (window.turnstile) {
+      render();
+    } else {
+      script = document.head.querySelector<HTMLScriptElement>(
+        `script[src^="${TURNSTILE_SCRIPT}"]`
+      );
+      if (!script) {
+        script = document.createElement('script');
+        script.src = `${TURNSTILE_SCRIPT}?render=explicit`;
+        script.async = true;
+        document.head.append(script);
+      }
+      script.addEventListener('load', render);
+    }
+    return () => {
+      cancelled = true;
+      script?.removeEventListener('load', render);
+      if (widgetId.current !== undefined)
+        window.turnstile?.remove(widgetId.current);
+      widgetId.current = undefined;
+    };
+  }, []);
 
   useEffect(() => {
     if (!showToast) return;
@@ -35,23 +94,27 @@ const Contact = () => {
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const isProduction = !isLocalHost();
+    // Includes the widget's `cf-turnstile-response` field once solved.
+    const payload = Object.fromEntries(new FormData(event.currentTarget));
+    if (isProduction && !payload['cf-turnstile-response']) {
+      setSubmitStatus('verify');
+      setShowToast(true);
+      return;
+    }
     setIsSubmitting(true);
     setSubmitStatus('idle');
     setShowToast(false);
 
     try {
-      const isProduction = !['localhost', '127.0.0.1'].includes(
-        window.location.hostname
-      );
-
       if (isProduction) {
-        const payload = new FormData(event.currentTarget);
-        const response = await fetch('/', {
+        const response = await fetch('/api/contact', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-          body: new URLSearchParams(
-            payload as unknown as Record<string, string>
-          ).toString(),
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+          },
+          body: JSON.stringify(payload),
         });
         if (!response.ok) throw new Error('Contact form submission failed');
       } else {
@@ -64,6 +127,9 @@ const Contact = () => {
       console.error('Form submission error:', error);
       setSubmitStatus('error');
     } finally {
+      // A Turnstile token is single-use, so every attempt needs a fresh one.
+      if (widgetId.current !== undefined)
+        window.turnstile?.reset(widgetId.current);
       setIsSubmitting(false);
       setShowToast(true);
     }
@@ -127,12 +193,8 @@ const Contact = () => {
         <form
           onSubmit={handleSubmit}
           name="contact"
-          method="POST"
-          data-netlify="true"
-          netlify-honeypot="bot-field"
           className="border-t-2 border-slate-950 pt-6"
         >
-          <input type="hidden" name="form-name" value="contact" />
           <p className="hidden">
             <label>
               Do not fill this out: <input name="bot-field" />
@@ -190,6 +252,8 @@ const Contact = () => {
             />
           </label>
 
+          <div ref={widgetRef} className="mt-5" />
+
           <button
             type="submit"
             disabled={isSubmitting}
@@ -205,7 +269,7 @@ const Contact = () => {
 
       {showToast && (
         <div
-          role={submitStatus === 'error' ? 'alert' : 'status'}
+          role={submitStatus === 'success' ? 'status' : 'alert'}
           className="fixed bottom-5 left-5 z-[100] flex max-w-sm items-start gap-3 border border-slate-300 bg-white p-4 shadow-lg"
         >
           {submitStatus === 'success' && (
@@ -218,12 +282,16 @@ const Contact = () => {
             <p className="font-semibold text-slate-950">
               {submitStatus === 'success'
                 ? 'Message sent'
-                : 'Message could not be sent'}
+                : submitStatus === 'verify'
+                  ? 'Verification needed'
+                  : 'Message could not be sent'}
             </p>
             <p className="mt-1 text-slate-600">
               {submitStatus === 'success'
                 ? 'Thank you. The club will review your message.'
-                : 'Please try again or email the club directly.'}
+                : submitStatus === 'verify'
+                  ? 'Please complete the verification check, then send your message again.'
+                  : 'Please try again or email the club directly.'}
             </p>
           </div>
           <button
