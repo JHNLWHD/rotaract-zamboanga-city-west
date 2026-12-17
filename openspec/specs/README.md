@@ -45,7 +45,7 @@ Routes that do not match any path above are handled by React Router’s `path="*
 - **SEO:** `noindex, nofollow`; canonical points at `/404` (see Helmet in component).
 - **Observability:** Logs the attempted pathname to the console on mount.
 - **Static output:** Unknown paths use generated `404.html` with HTTP 404 under
-  the configured Netlify routing. Hydration keeps the missing page for the
+  the Cloudflare static-assets `404-page` handling. Hydration keeps the missing page for the
   requested path and permits later navigation. Verify the live HTTP response
   for each release; retain the real-404 policy.
 

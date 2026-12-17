@@ -43,7 +43,7 @@ failure is retryable and is not a missing record.
 ### Images
 
 - **Editorial OG/Twitter images:** The six main pages use their matching versioned PNG in `public/og/`. Both tags use the same image. Use the existing image dimensions; these assets are approximately 1733 × 908 pixels, not 1200 × 630.
-- **Image origin:** Netlify branch and PR previews use `DEPLOY_PRIME_URL`, injected into both browser and prerender builds as `VITE_OG_IMAGE_ORIGIN`. Production and local builds use the canonical production origin. Canonical page URLs remain on production in every context.
+- **Image origin:** `OG_IMAGE_ORIGIN` (a build variable, optional) is injected into both browser and prerender builds as `VITE_OG_IMAGE_ORIGIN`; it defaults to the canonical production origin. Cloudflare Workers Builds provides no per-deployment URL, so previews use the production origin unless it is set. Canonical page URLs remain on production in every context.
 - **Project detail:** `og:image` / `twitter:image` use the project’s primary image URL from CMS, with the editorial Projects image as fallback.
 - **Event detail:** Uses the event or invitation image, with the editorial Events image as fallback.
 - **Browser images:** `responsiveImage` supplies responsive WebP copies of supported public Contentful JPEG, PNG, and WebP assets. Local, external, vector, and animated assets remain unchanged. Original CMS URLs stay available to downloads, lightboxes, and metadata. See the [Contentful Images API](https://www.contentful.com/developers/docs/references/images-api/images/retrieve-an-image/).
@@ -104,7 +104,7 @@ failure is retryable and is not a missing record.
 
 - Title and description for error UX; **`noindex, nofollow`**; canonical `https://rotaract.rotaryzcwest.org/404`.
 - See [specs README](../README.md#catch-all-and-notfound).
-- The configured Netlify output uses generated `404.html` with HTTP 404 for an
+- The configured Cloudflare assets output (`not_found_handling: 404-page`) uses generated `404.html` with HTTP 404 for an
   unknown route. Preserve the removal of the SPA-wide HTTP 200 rewrite. On
   hydration, retain the missing page for the requested path, while allowing
   later navigation to valid routes. Verify live status codes for each release.
@@ -164,9 +164,9 @@ hosted branches. Keep `noindex, nofollow` on this review deployment; it is not
 access control. Production and other preview branches continue to use published
 records.
 
-Before releasing the static build, configure and verify a Contentful webhook to the appropriate Netlify build hook. It must rebuild after entry or asset publication, unpublication, and deletion. Content type publication may also require a rebuild. The CMS environment is shared with production; do not create hooks, publish content, or trigger a production build without the user's approval. Build-hook URLs are credentials and must not be committed.
+Before releasing the static build, configure and verify a Contentful webhook to the appropriate Cloudflare deploy hook (Workers Builds). It must rebuild after entry or asset publication, unpublication, and deletion. Content type publication may also require a rebuild. The CMS environment is shared with production; do not create hooks, publish content, or trigger a production build without the user's approval. Build-hook URLs are credentials and must not be committed.
 
-After a controlled publication, verify that the matching Netlify deployment succeeds, its initial HTML contains the changed content, removed paths return 404, and the sitemap matches the same published records. This external publication check is separate from local build verification.
+After a controlled publication, verify that the matching Cloudflare deployment succeeds, its initial HTML contains the changed content, removed paths return 404, and the sitemap matches the same published records. This external publication check is separate from local build verification.
 
 Current CMS evidence, duplicate decisions, draft/publication versions, active
 webhooks, approved OG assets, and the matching live release are unverified by

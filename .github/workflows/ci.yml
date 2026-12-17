@@ -32,5 +32,5 @@ jobs:
       - name: Run type checks, lint, and regression tests
         run: npm run check-all && npm run test:coverage
       - name: Build browser bundle
-        # Netlify validates the full prerendered site with its CMS credentials.
+        # Cloudflare Workers Builds validates the full prerendered site with its CMS credentials.
         run: npx vite build
