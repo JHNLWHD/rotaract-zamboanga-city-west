@@ -152,16 +152,21 @@ Worker secrets: `TURNSTILE_SECRET_KEY`, `RESEND_API_KEY`. Worker variables:
 (comma-separated, checked against Turnstile's returned hostname). Locally, put
 them in an untracked `.dev.vars`; Cloudflare's always-pass Turnstile test secret
 (`1x0000000000000000000000000000000AA`) works with `npx wrangler dev`. Add every
-hostname that serves the form (production, `*.workers.dev`) to the Turnstile
+hostname that serves the form (production, and any `*.workers.dev` preview you
+want to test) to the Turnstile
 widget. The sender domain in `CONTACT_FROM_EMAIL` needs Resend DKIM/SPF records
 on its DNS. A per-IP rate limit (`CONTACT_LIMITER`, 5/min) is bound in
 `wrangler.jsonc`.
 
-**Cutover.** `rotaryzcwest.org` is still on Netlify DNS.
-Attaching `rotaract.rotaryzcwest.org` to the Worker is a separate manual step,
-not done by this change. Before decommissioning Netlify, **export the existing
-Netlify Forms submissions** (Netlify dashboard, Forms, Export CSV); they are not
-migrated.
+**Domain.** The `rotaryzcwest.org` DNS zone is on Cloudflare and
+`rotaract.rotaryzcwest.org` is attached to this Worker as a custom domain (a
+dashboard step, not done by this repo). `wrangler.jsonc` sets `workers_dev: false`,
+so after the first production deploy the site is served only on that domain and the
+`*.workers.dev` copy is not indexable. Contact email is sent from a Resend domain
+verified on `email.rotaract.rotaryzcwest.org`; set `ALLOWED_HOSTNAMES` to
+`rotaract.rotaryzcwest.org` in production. Before decommissioning Netlify,
+**export the existing Netlify Forms submissions** (Netlify dashboard, Forms,
+Export CSV); they are not migrated.
 
 ## Contributing
 

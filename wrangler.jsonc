@@ -7,6 +7,9 @@
   "observability": { "enabled": true },
   // Keep vars set in the dashboard (CONTACT_*_EMAIL, ALLOWED_HOSTNAMES); otherwise each deploy wipes them.
   "keep_vars": true,
+  // Serve only on the custom domain, so the *.workers.dev copy is not indexable. Version and branch
+  // preview URLs are separate (preview_urls) and the non-main builds are noindex.
+  "workers_dev": false,
   // Required by Workers Builds (`wrangler preview`) for non-production branches.
   "previews": {},
   "assets": {
