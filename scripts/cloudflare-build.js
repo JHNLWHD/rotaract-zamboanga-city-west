@@ -12,8 +12,6 @@ export function selectBuild(env) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  // TEMP diagnostic: names only, never values.
-  console.log('build env names:', Object.keys(process.env).filter((k) => /^(VITE_|CONTENTFUL|WORKERS_CI)/.test(k)).sort().join(', '));
   const steps = [
     ['run', 'test:coverage'],
     ['run', 'lint:check'],
