@@ -1,26 +1,5 @@
 import { expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
 import { prepareDraftReviewEnvironment } from './build-draft-review';
-
-it.each([
-  ['branch-deploy', 'build:draft-review'],
-  ['deploy-preview', 'build:dev'],
-])('routes Netlify %s to %s', (context, build) => {
-  const config = readFileSync('netlify.toml', 'utf8');
-  const command = config.match(/\[context.develop\]\ncommand = '(.+)'/)?.[1];
-  expect(command).toBeDefined();
-  const output = execFileSync(
-    'sh',
-    ['-c', `npm() { printf '%s\\n' "$*"; }\n${command}`],
-    { env: { ...process.env, CONTEXT: context }, encoding: 'utf8' }
-  );
-  expect(output.trim().split('\n')).toEqual([
-    'run test:coverage',
-    'run lint:check',
-    `run ${build}`,
-  ]);
-});
 
 it('allows local checks and develop branch builds with server-side credentials', () => {
   expect(() =>
@@ -29,9 +8,7 @@ it('allows local checks and develop branch builds with server-side credentials',
   expect(() =>
     prepareDraftReviewEnvironment({
       CONTENTFUL_PREVIEW_TOKEN: 'test',
-      NETLIFY: 'true',
-      CONTEXT: 'branch-deploy',
-      BRANCH: 'develop',
+      WORKERS_CI_BRANCH: 'develop',
     })
   ).not.toThrow();
 });
@@ -49,20 +26,16 @@ it.each([undefined, 'server-token'])(
   }
 );
 
-it('rejects missing access, production, and other hosted contexts', () => {
+it('rejects missing access and any hosted branch other than develop', () => {
   expect(() => prepareDraftReviewEnvironment({})).toThrow(
     'CONTENTFUL_PREVIEW_TOKEN'
   );
-  for (const context of [
-    { CONTEXT: 'production' },
-    { NETLIFY: 'true', CONTEXT: 'branch-deploy', BRANCH: 'main' },
-    { NETLIFY: 'true', CONTEXT: 'deploy-preview', BRANCH: 'develop' },
-  ]) {
+  for (const WORKERS_CI_BRANCH of ['main', 'feature/x']) {
     expect(() =>
       prepareDraftReviewEnvironment({
         CONTENTFUL_PREVIEW_TOKEN: 'test',
-        ...context,
+        WORKERS_CI_BRANCH,
       })
-    ).toThrow();
+    ).toThrow('restricted to develop');
   }
 });

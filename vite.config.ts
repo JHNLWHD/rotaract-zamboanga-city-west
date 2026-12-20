@@ -6,12 +6,10 @@ import { componentTagger } from 'lovable-tagger';
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => ({
   define: {
-    // Preview images must exist on the same deployment as the generated HTML.
+    // Social images come from the production origin unless OG_IMAGE_ORIGIN is
+    // set (Workers Builds has no per-deploy URL variable).
     'import.meta.env.VITE_OG_IMAGE_ORIGIN': JSON.stringify(
-      process.env.CONTEXT === 'branch-deploy' ||
-        process.env.CONTEXT === 'deploy-preview'
-        ? process.env.DEPLOY_PRIME_URL || 'https://rotaract.rotaryzcwest.org'
-        : 'https://rotaract.rotaryzcwest.org'
+      process.env.OG_IMAGE_ORIGIN || 'https://rotaract.rotaryzcwest.org'
     ),
   },
   server: {

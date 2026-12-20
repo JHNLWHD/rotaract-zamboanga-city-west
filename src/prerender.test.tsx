@@ -189,8 +189,8 @@ it('attributes Twitter cards to the club on every page template, including 404',
 
 it.each([
   undefined,
-  'https://develop--rotaract-zambo-city-west.netlify.app',
-  'https://deploy-preview-16--rotaract-zambo-city-west.netlify.app',
+  'https://rotaract-zambo-city-west.example.workers.dev',
+  'https://preview-16-rotaract-zambo-city-west.example.workers.dev',
 ])('renders the editorial social images on image origin %s', async origin => {
   vi.stubEnv('VITE_OG_IMAGE_ORIGIN', origin);
   const imageOrigin = origin || 'https://rotaract.rotaryzcwest.org';

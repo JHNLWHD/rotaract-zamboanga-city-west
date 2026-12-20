@@ -25,7 +25,7 @@ contact information first. Participation is a supported secondary action.
   recognition records, and the latest Foundation giving row with its as-of date.
   Each section links to its full record page. Missing records do not produce
   invented totals or evidence.
-- **Contact:** Club email, social links, and a Netlify contact form with sending,
+- **Contact:** Club email, social links, and a contact form (Turnstile-verified `POST /api/contact`, delivered by email) with sending,
   success, and error states. Local form submission simulates success; it does
   not verify delivery on a deployed host.
 

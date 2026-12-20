@@ -7,18 +7,10 @@ export function prepareDraftReviewEnvironment(env) {
   const previewToken =
     env.CONTENTFUL_PREVIEW_TOKEN || env.VITE_CONTENTFUL_PREVIEW_TOKEN;
   assert(previewToken, 'CONTENTFUL_PREVIEW_TOKEN is required.');
-  assert(
-    env.CONTEXT !== 'production',
-    'Draft review cannot build in production.'
-  );
-  if (env.NETLIFY === 'true') {
+  // Workers Builds exposes only the branch; unset means a local check.
+  if (env.WORKERS_CI_BRANCH) {
     assert.equal(
-      env.CONTEXT,
-      'branch-deploy',
-      'Use the develop branch deploy.'
-    );
-    assert.equal(
-      env.BRANCH,
+      env.WORKERS_CI_BRANCH,
       'develop',
       'Draft review is restricted to develop.'
     );
