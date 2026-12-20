@@ -17,7 +17,7 @@ Participation is a supported secondary action.
 
 This project is built with:
 
-- [Bun](https://bun.sh/) – Fast all-in-one JavaScript runtime
+- [Node.js](https://nodejs.org/) 22 and npm – runtime and package manager (`package-lock.json` is the only lockfile)
 - [Vite](https://vitejs.dev/) – Next Generation Frontend Tooling
 - [TypeScript](https://www.typescriptlang.org/) – Typed JavaScript at Any Scale
 - [React](https://react.dev/) – A JavaScript library for building user interfaces
@@ -31,7 +31,7 @@ Follow these steps to set up and run the project locally:
 
 ### Prerequisites
 
-- [Bun](https://bun.sh/) (Install via `curl -fsSL https://bun.sh/install | bash`)
+- [Node.js](https://nodejs.org/) 22 or later with npm
 
 ### Installation & Development
 
@@ -42,11 +42,11 @@ Follow these steps to set up and run the project locally:
    ```
 2. **Install dependencies:**
    ```sh
-   bun install
+   npm ci
    ```
 3. **Start the development server:**
    ```sh
-   bun run dev
+   npm run dev
    ```
    The app will be available at [http://localhost:8080](http://localhost:8080) by default.
 
@@ -131,20 +131,32 @@ assets layer (`html_handling: drop-trailing-slash`, so `/projects/` redirects to
 **Workers Builds.** Connect the repo, enable **Preview Builds**, and set:
 
 - Build command: `npm run build:cloudflare`; deploy command: `npx wrangler deploy`.
+  Non-production branches deploy with `npx wrangler preview`, which needs the
+  `"previews": {}` block that `wrangler.jsonc` already has.
+- Package manager: Workers Builds picks it from the lockfile. Keep
+  `package-lock.json` as the only lockfile. A leftover `bun.lockb` makes it run
+  `bun install --frozen-lockfile`, which fails when `package.json` has changed.
 - Branch rule (Workers Builds only provides `WORKERS_CI_BRANCH`): unset (local) or
   `main` is production (`build`: indexable robots and `_headers.prod`); `develop`
   is the draft review (`build:draft-review`); any other branch is non-production
   (`build:dev`: `noindex, nofollow` and `_headers.dev`). Variables are shared by
   all branches, so production-only values cannot be scoped to `main`.
   Every `develop` build, including PR previews of `develop`, is therefore a
-  draft-review build, because Workers Builds cannot tell them apart. Workers
-  Builds variables are shared across branches.
-- Build variables: `VITE_CONTENTFUL_SPACE_ID`, `VITE_CONTENTFUL_DELIVERY_TOKEN`,
-  `VITE_CONTENTFUL_ENVIRONMENT`, `VITE_PUBLIC_POSTHOG_KEY`,
-  `VITE_PUBLIC_POSTHOG_HOST`, `VITE_TURNSTILE_SITE_KEY` (public),
-  `CONTENTFUL_PREVIEW_TOKEN` (develop review), optional `OG_IMAGE_ORIGIN`
-  (defaults to `https://rotaract.rotaryzcwest.org`, so preview social images
-  point at production).
+  draft-review build, because Workers Builds cannot tell them apart.
+- Build variables (Settings, Builds, Variables and secrets): `VITE_CONTENTFUL_SPACE_ID`,
+  `VITE_CONTENTFUL_DELIVERY_TOKEN`, `VITE_CONTENTFUL_ENVIRONMENT`,
+  `VITE_PUBLIC_POSTHOG_KEY`, `VITE_PUBLIC_POSTHOG_HOST`, `VITE_TURNSTILE_SITE_KEY`
+  (public), `CONTENTFUL_PREVIEW_TOKEN` (develop review, store as a secret and do
+  not give it a `VITE_` prefix, which would inline it into the browser bundle),
+  and optional `OG_IMAGE_ORIGIN` (defaults to `https://rotaract.rotaryzcwest.org`,
+  so preview social images point at production). `VITE_*` values are baked in at
+  build time, so a Worker runtime variable does not reach them.
+- Production and preview builds have separate variable lists. Each branch also
+  gets its own build trigger the first time it is pushed, copying the preview
+  list as it was then. If a branch build fails with `Expected parameter
+  accessToken`, its trigger has no variables: add them to that branch's trigger.
+- Previews have no `CONTACT_LIMITER` binding and are not in `ALLOWED_HOSTNAMES`,
+  so the contact form does not work on them. Test it on the custom domain.
 
 **Contact form** (`POST /api/contact`: Turnstile check, then Resend email).
 Worker secrets: `TURNSTILE_SECRET_KEY`, `RESEND_API_KEY`. Worker variables:
