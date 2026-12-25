@@ -153,8 +153,8 @@ assets layer (`html_handling: drop-trailing-slash`, so `/projects/` redirects to
   build time, so a Worker runtime variable does not reach them.
 - Production and preview builds have separate variable lists. Each branch also
   gets its own build trigger the first time it is pushed, copying the preview
-  list as it was then. If a branch build fails with `Expected parameter
-accessToken`, its trigger has no variables: add them to that branch's trigger.
+  list as it was then. If a branch build stops at once with `Missing build
+variables`, its trigger has none: add them to that branch's trigger.
 - Previews have no `CONTACT_LIMITER` binding and are not in `ALLOWED_HOSTNAMES`,
   so the contact form does not work on them. Test it on the custom domain.
 

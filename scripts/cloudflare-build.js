@@ -11,7 +11,32 @@ export function selectBuild(env) {
   return branch === 'develop' ? 'build:draft-review' : 'build:dev';
 }
 
+// Without these the prerender step crashes, but only after the tests and lint
+// have run. Checked on Workers Builds only: local builds read them from .env.
+export function missingVariables(env) {
+  if (!env.WORKERS_CI) return [];
+  const missing = [
+    'VITE_CONTENTFUL_SPACE_ID',
+    'VITE_CONTENTFUL_DELIVERY_TOKEN',
+  ].filter(name => !env[name]);
+  if (
+    selectBuild(env) === 'build:draft-review' &&
+    !env.CONTENTFUL_PREVIEW_TOKEN &&
+    !env.VITE_CONTENTFUL_PREVIEW_TOKEN
+  ) {
+    missing.push('CONTENTFUL_PREVIEW_TOKEN');
+  }
+  return missing;
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const missing = missingVariables(process.env);
+  if (missing.length) {
+    console.error(
+      `Missing build variables: ${missing.join(', ')}. Add them to this branch's build trigger (see README, Workers Builds).`
+    );
+    process.exit(1);
+  }
   const steps = [
     ['run', 'test:coverage'],
     ['run', 'lint:check'],
